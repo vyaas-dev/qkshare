@@ -1,0 +1,28 @@
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      pwd_hash: ${pwd_hash:?pwd_hash is required}
+    volumes:
+      - qkshare_storage:/app/storage
+    expose:
+      - "8000"
+
+  web:
+    build:
+      context: ./qkshare-web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      QKSHARE_API_URL: http://api:8000
+      POW_SECRET: ${POW_SECRET:?POW_SECRET is required}
+    ports:
+      - "3000:3000"
+
+volumes:
+  qkshare_storage:
