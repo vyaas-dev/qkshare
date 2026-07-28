@@ -4,12 +4,12 @@ export function VbLogoCorner() {
   return (
     <div className="fixed bottom-8 right-8 z-10">
       <Image
-        className="dark"
-        src="/logo-vb3.svg"
+        src="/logo-vb3.png"
         alt="VB"
-        width={112}
-        height={16}
-        style={{ height: "auto" }}
+        width={224}
+        height={224}
+        className="h-28 w-28"
+        unoptimized
       />
     </div>
   );

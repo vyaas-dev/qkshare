@@ -199,14 +199,14 @@ export function RootLoginForm() {
 
   if (restoring) {
     return (
-      <p className="text-sm text-zinc-500">Restoring session...</p>
+      <p className="w-full text-center text-sm text-zinc-500">Restoring session...</p>
     );
   }
 
   return (
     <div className="flex w-full max-w-2xl min-h-0 flex-1 flex-col gap-8">
       {!isAuthenticated ? (
-        <form className="flex w-full max-w-sm flex-col gap-3" onSubmit={handleLogin}>
+        <form className="mx-auto flex w-full max-w-sm flex-col gap-3" onSubmit={handleLogin}>
           <label
             htmlFor="root-password"
             className="font-[family-name:var(--font-orbitron)] text-sm font-bold tracking-wider text-zinc-700 dark:text-zinc-300"
