@@ -118,7 +118,7 @@ export function FileAccessGate({ filename }: FileAccessGateProps) {
         ) : (
           <section className="flex w-full max-w-2xl flex-col items-center gap-6 text-center">
             <p className="text-xl text-zinc-600 dark:text-zinc-400">
-              Verify to access this file
+              Complete one-click CAPTCHA verification to access this file
             </p>
             <button
               type="button"

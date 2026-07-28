@@ -290,8 +290,8 @@ export function RootLoginForm() {
                 {removeError}
               </p>
             )}
-            <div className="flex min-h-0 flex-1 gap-4">
-              <div className="min-h-0 flex-1 overflow-y-auto border border-zinc-200 dark:border-zinc-800">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
+              <div className="order-2 min-h-0 flex-1 overflow-y-auto border border-zinc-200 sm:order-1 dark:border-zinc-800">
                 {files.length === 0 ? (
                   <p className="p-4 text-sm text-zinc-500">No files in storage.</p>
                 ) : filteredFiles.length === 0 ? (
@@ -347,10 +347,10 @@ export function RootLoginForm() {
                 )}
               </div>
 
-              <div className="flex w-44 shrink-0 flex-col gap-2">
+              <div className="order-1 flex w-full shrink-0 flex-col gap-2 sm:order-2 sm:w-44">
                 <label
                   htmlFor="file-search"
-                  className="font-[family-name:var(--font-orbitron)] text-sm font-bold tracking-wider text-zinc-700 dark:text-zinc-300"
+                  className="font-[family-name:var(--font-orbitron)] hidden text-sm font-bold tracking-wider text-zinc-700 sm:block dark:text-zinc-300"
                 >
                   Search
                 </label>
@@ -360,6 +360,7 @@ export function RootLoginForm() {
                   value={fileSearch}
                   onChange={(event) => setFileSearch(event.target.value)}
                   placeholder="Filter files"
+                  aria-label="Search files"
                   className="w-full border border-zinc-300 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-zinc-400 focus:border-zinc-900 dark:border-zinc-700 dark:focus:border-zinc-100"
                 />
               </div>
