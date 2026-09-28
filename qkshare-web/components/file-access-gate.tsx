@@ -103,8 +103,12 @@ export function FileAccessGate({ filename }: FileAccessGateProps) {
               </p>
               <p className="break-all text-3xl font-medium">{file.file_path}</p>
               <p className="text-xl text-zinc-500">
-                {formatFileSize(file.file_size)} · expires{" "}
-                {new Date(file.expiry).toLocaleString()}
+                {formatFileSize(file.file_size)}
+                {file.expiry
+                  ? ` · expires ${new Date(file.expiry).toLocaleString()}`
+                  : file.is_archive
+                    ? " · no expiry"
+                    : ""}
               </p>
             </div>
 

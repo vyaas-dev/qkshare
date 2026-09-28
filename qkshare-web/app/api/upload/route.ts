@@ -27,10 +27,8 @@ export async function POST(request: Request) {
   const file = formData.get("file");
   const archiveValue = formData.get("archive");
   const archive =
-    archiveValue === true ||
-    archiveValue === "true" ||
-    archiveValue === "1" ||
-    archiveValue === "on";
+    typeof archiveValue === "string" &&
+    ["true", "1", "on"].includes(archiveValue);
 
   if (!password || typeof password !== "string") {
     return NextResponse.json({ error: "Password is required" }, { status: 400 });
