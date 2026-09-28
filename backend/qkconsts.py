@@ -1,4 +1,5 @@
 DIR_STORAGE = "storage/"
+DIR_ARCHIVE = "storage/archive/"
 
 MAX_STORAGE_SIZE = 1024 * 1024 * 1024 * 5 # 5GB
 MAX_DOWNLOAD_BYTES_PER_SEC = 100 * 1024 * 1024 // 8  # 100 Mbps

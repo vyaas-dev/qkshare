@@ -2,7 +2,7 @@ import os
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
-from typing import List
+from typing import List, Optional
 
 from dotenv import load_dotenv
 
@@ -13,23 +13,37 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from qkfmt import MetaFileFMT
-from qkconsts import DIR_STORAGE, MAX_STORAGE_SIZE, MAX_DOWNLOAD_BYTES_PER_SEC
+from qkconsts import DIR_STORAGE, DIR_ARCHIVE, MAX_STORAGE_SIZE, MAX_DOWNLOAD_BYTES_PER_SEC
 from qkpwd import verify_pwd
 
 qkfiles: List[MetaFileFMT] = []
 avail_space: int = MAX_STORAGE_SIZE
 
 
+def ensure_storage_dirs() -> None:
+    os.makedirs(DIR_STORAGE, exist_ok=True)
+    os.makedirs(DIR_ARCHIVE, exist_ok=True)
+
+
+def disk_path_for(file_meta: MetaFileFMT) -> str:
+    base = DIR_ARCHIVE if file_meta.is_archive else DIR_STORAGE
+    return os.path.join(base, file_meta.file_path)
+
+
+def file_to_dict(f: MetaFileFMT) -> dict:
+    return {
+        "file_path": f.file_path,
+        "file_size": f.file_size,
+        "expiry": f.expiry.isoformat() if f.expiry else None,
+        "is_archive": f.is_archive,
+    }
+
+
 def load_storage() -> int:
     global qkfiles, avail_space
 
     removed = 0
-
-    if not os.path.exists(DIR_STORAGE):
-        os.makedirs(DIR_STORAGE)
-        qkfiles = []
-        avail_space = MAX_STORAGE_SIZE
-        return removed
+    ensure_storage_dirs()
 
     next_files: List[MetaFileFMT] = []
     used_space = 0
@@ -50,7 +64,16 @@ def load_storage() -> int:
             removed += 1
             continue
 
-        next_files.append(MetaFileFMT(file, fsize, fexpiry))
+        next_files.append(MetaFileFMT(file, fsize, fexpiry, is_archive=False))
+        used_space += fsize
+
+    for file in os.listdir(DIR_ARCHIVE):
+        disk_path = os.path.join(DIR_ARCHIVE, file)
+        if not os.path.isfile(disk_path):
+            continue
+
+        fsize = os.path.getsize(disk_path)
+        next_files.append(MetaFileFMT(file, fsize, None, is_archive=True))
         used_space += fsize
 
     qkfiles = next_files
@@ -91,16 +114,38 @@ app = FastAPI(lifespan=lifespan)
 DOWNLOAD_CHUNK_SIZE = 256 * 1024
 
 
-def get_file_meta(filename: str) -> MetaFileFMT:
+def get_file_meta(filename: str, archive_only: bool = False) -> MetaFileFMT:
     safe_name = os.path.basename(filename)
     if not safe_name or safe_name in {".", ".."}:
         raise HTTPException(status_code=404, detail="File not found")
 
     file_meta = next((f for f in qkfiles if f.file_path == safe_name), None)
-    if file_meta is None or file_meta.expiry < datetime.now():
+    if file_meta is None:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    if archive_only and not file_meta.is_archive:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    if (
+        not file_meta.is_archive
+        and file_meta.expiry is not None
+        and file_meta.expiry < datetime.now()
+    ):
         raise HTTPException(status_code=404, detail="File not found")
 
     return file_meta
+
+
+def remove_existing_by_name(filename: str) -> None:
+    global avail_space
+
+    existing = [f for f in qkfiles if f.file_path == filename]
+    for file_meta in existing:
+        path = disk_path_for(file_meta)
+        if os.path.exists(path):
+            os.remove(path)
+        avail_space += file_meta.file_size
+        qkfiles.remove(file_meta)
 
 
 async def rate_limited_reader(disk_path: str):
@@ -127,14 +172,13 @@ def auth(body: AuthQuery):
     if not verify_pwd(body.password):
         raise HTTPException(status_code=401, detail="Invalid password")
 
-    return [
-        {
-            "file_path": f.file_path,
-            "file_size": f.file_size,
-            "expiry": f.expiry.isoformat(),
-        }
-        for f in qkfiles
-    ]
+    return [file_to_dict(f) for f in qkfiles]
+
+
+def parse_archive_flag(archive: Optional[str]) -> bool:
+    if archive is None:
+        return False
+    return archive.strip().lower() in {"1", "true", "yes", "on"}
 
 
 """
@@ -144,6 +188,7 @@ File upload endpoint
 async def upload(
     password: str = Form(...),
     file: UploadFile = File(...),
+    archive: Optional[str] = Form(None),
 ):
     global avail_space
 
@@ -153,6 +198,7 @@ async def upload(
     if not file.filename:
         raise HTTPException(status_code=400, detail="Filename is required")
 
+    is_archive = parse_archive_flag(archive)
     contents = await file.read()
     file_size = len(contents)
 
@@ -160,22 +206,19 @@ async def upload(
         raise HTTPException(status_code=413, detail="Not enough space")
 
     filename = os.path.basename(file.filename)
-    disk_path = os.path.join(DIR_STORAGE, filename)
+    ensure_storage_dirs()
+    remove_existing_by_name(filename)
 
-    existing = next((f for f in qkfiles if f.file_path == filename), None)
-    if existing:
-        avail_space += existing.file_size
-        qkfiles.remove(existing)
+    disk_path = os.path.join(DIR_ARCHIVE if is_archive else DIR_STORAGE, filename)
 
     with open(disk_path, "wb") as f:
         f.write(contents)
 
     avail_space -= file_size
-    qkfiles.append(
-        MetaFileFMT(filename, file_size, datetime.now() + timedelta(days=1))
-    )
+    expiry = None if is_archive else datetime.now() + timedelta(days=1)
+    qkfiles.append(MetaFileFMT(filename, file_size, expiry, is_archive=is_archive))
 
-    return {"message": "File uploaded successfully"}
+    return {"message": "File uploaded successfully", "is_archive": is_archive}
 
 """
 Remove a file from storage
@@ -190,11 +233,14 @@ async def remove(
         raise HTTPException(status_code=401, detail="Invalid password")
     if not file_path:
         raise HTTPException(status_code=400, detail="File path is required")
-    disk_path = os.path.join(DIR_STORAGE, file_path)
-    if not os.path.exists(disk_path):
-        raise HTTPException(status_code=404, detail="File not found")
-    file_meta = next((f for f in qkfiles if f.file_path == file_path), None)
+
+    safe_name = os.path.basename(file_path)
+    file_meta = next((f for f in qkfiles if f.file_path == safe_name), None)
     if file_meta is None:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    disk_path = disk_path_for(file_meta)
+    if not os.path.exists(disk_path):
         raise HTTPException(status_code=404, detail="File not found")
 
     os.remove(disk_path)
@@ -209,20 +255,16 @@ Public file metadata
 @app.get("/public/{filename}")
 def public_file_info(filename: str):
     file_meta = get_file_meta(filename)
-    return {
-        "file_path": file_meta.file_path,
-        "file_size": file_meta.file_size,
-        "expiry": file_meta.expiry.isoformat(),
-    }
+    return file_to_dict(file_meta)
 
 
 """
 Public file download (rate limited to 100 Mbps)
 """
 @app.get("/download/{filename}")
-async def download_file(filename: str):
-    file_meta = get_file_meta(filename)
-    disk_path = os.path.join(DIR_STORAGE, file_meta.file_path)
+async def download_file(filename: str, archive: Optional[bool] = None):
+    file_meta = get_file_meta(filename, archive_only=bool(archive))
+    disk_path = disk_path_for(file_meta)
 
     if not os.path.exists(disk_path):
         raise HTTPException(status_code=404, detail="File not found")

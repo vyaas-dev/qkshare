@@ -25,6 +25,12 @@ export async function POST(request: Request) {
 
   const password = formData.get("password");
   const file = formData.get("file");
+  const archiveValue = formData.get("archive");
+  const archive =
+    archiveValue === true ||
+    archiveValue === "true" ||
+    archiveValue === "1" ||
+    archiveValue === "on";
 
   if (!password || typeof password !== "string") {
     return NextResponse.json({ error: "Password is required" }, { status: 400 });
@@ -40,7 +46,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await uploadFile(password, file);
+    await uploadFile(password, file, archive);
     return NextResponse.json({ message: "File uploaded successfully" });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Upload failed";

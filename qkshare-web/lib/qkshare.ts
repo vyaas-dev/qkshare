@@ -1,7 +1,8 @@
 export type QkFile = {
   file_path: string;
   file_size: number;
-  expiry: string;
+  expiry: string | null;
+  is_archive: boolean;
 };
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024;
@@ -31,9 +32,10 @@ export async function getPublicFileInfo(filename: string): Promise<QkFile | null
   return response.json();
 }
 
-export function getPublicAccessUrl(filename: string): string {
+export function getPublicAccessUrl(filename: string, isArchive = false): string {
   const safeName = sanitizeFilename(filename);
-  return `/a/${encodeURIComponent(safeName)}`;
+  const prefix = isArchive ? "/archive" : "/a";
+  return `${prefix}/${encodeURIComponent(safeName)}`;
 }
 
 export function getPublicDownloadUrl(filename: string): string {
@@ -72,7 +74,11 @@ export async function authWithPassword(password: string): Promise<QkFile[]> {
   return response.json();
 }
 
-export async function uploadFile(password: string, file: File): Promise<void> {
+export async function uploadFile(
+  password: string,
+  file: File,
+  archive = false
+): Promise<void> {
   const sizeError = validateUploadSize(file.size);
   if (sizeError) {
     throw new Error(sizeError);
@@ -81,6 +87,9 @@ export async function uploadFile(password: string, file: File): Promise<void> {
   const formData = new FormData();
   formData.append("password", password);
   formData.append("file", file);
+  if (archive) {
+    formData.append("archive", "true");
+  }
 
   const response = await fetch(`${apiUrl}/upload`, {
     method: "POST",

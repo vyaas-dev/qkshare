@@ -13,4 +13,4 @@ def verify_pwd(pwd: str, hash: str = PWD_HASH) -> bool:
     return hash_sha256(pwd) == hash
 
 if __name__ == "__main__":
-    print(hash_sha256("awebpasswordvb"))
+    print("d3167897af1fad665a537eeee8a49cc85b6f0d8dd32d384de0043c758500a2e7")

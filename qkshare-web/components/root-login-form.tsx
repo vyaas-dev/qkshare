@@ -124,9 +124,14 @@ export function RootLoginForm() {
       return;
     }
 
+    const archive = formData.get("archive") === "on";
+
     const uploadData = new FormData();
     uploadData.append("password", password);
     uploadData.append("file", file);
+    if (archive) {
+      uploadData.append("archive", "true");
+    }
 
     try {
       const response = await fetch("/api/upload", {
@@ -264,6 +269,19 @@ export function RootLoginForm() {
               disabled={uploading}
               className="w-full border border-zinc-300 bg-transparent px-4 py-3 text-sm file:mr-4 file:border-0 file:bg-zinc-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-white disabled:opacity-60 dark:border-zinc-700 dark:file:bg-zinc-100 dark:file:text-black"
             />
+            <label
+              htmlFor="file-archive"
+              className="flex cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400"
+            >
+              <input
+                id="file-archive"
+                name="archive"
+                type="checkbox"
+                disabled={uploading}
+                className="size-4 accent-zinc-900 disabled:opacity-60 dark:accent-zinc-100"
+              />
+              Archive (no auto-delete, curlable at /archive)
+            </label>
             <p className="text-xs text-zinc-500">
               Max size: {formatFileSize(MAX_UPLOAD_BYTES)}
             </p>
@@ -304,34 +322,69 @@ export function RootLoginForm() {
                         className="flex flex-col gap-3 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="flex min-w-0 flex-col gap-1">
-                          <span className="truncate font-medium">{file.file_path}</span>
+                          <span className="truncate font-medium">
+                            {file.file_path}
+                            {file.is_archive ? (
+                              <span className="ml-2 text-xs font-normal text-zinc-500">
+                                archive
+                              </span>
+                            ) : null}
+                          </span>
                           <span className="text-zinc-500">
-                            {formatFileSize(file.file_size)} · expires{" "}
-                            {new Date(file.expiry).toLocaleString()}
+                            {formatFileSize(file.file_size)}
+                            {file.is_archive
+                              ? " · no expiry"
+                              : file.expiry
+                                ? ` · expires ${new Date(file.expiry).toLocaleString()}`
+                                : ""}
                           </span>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
-                          <Link
-                            href={getPublicAccessUrl(file.file_path)}
-                            aria-label={`Open ${file.file_path}`}
-                            className="border border-zinc-300 p-2 text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-100 dark:hover:text-zinc-100"
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
+                          {file.is_archive ? (
+                            <a
+                              href={getPublicAccessUrl(file.file_path, true)}
+                              aria-label={`Download ${file.file_path}`}
+                              className="border border-zinc-300 p-2 text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-100 dark:hover:text-zinc-100"
                             >
-                              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                            </svg>
-                          </Link>
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                              </svg>
+                            </a>
+                          ) : (
+                            <Link
+                              href={getPublicAccessUrl(file.file_path)}
+                              aria-label={`Open ${file.file_path}`}
+                              className="border border-zinc-300 p-2 text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-zinc-100 dark:hover:text-zinc-100"
+                            >
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                              </svg>
+                            </Link>
+                          )}
                           <button
                             type="button"
                             onClick={() => setConfirmRemovePath(file.file_path)}

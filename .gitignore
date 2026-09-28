@@ -18,6 +18,9 @@ backend/.mypy_cache/
 # Uploaded files
 backend/storage/*
 !backend/storage/.gitkeep
+!backend/storage/archive/
+backend/storage/archive/*
+!backend/storage/archive/.gitkeep
 
 # Node (frontend)
 qkshare-web/node_modules/
